@@ -1,53 +1,98 @@
 package com.example.cruz_appdev;
 
-import android.content.Intent;
 import android.os.Bundle;
-import android.widget.ArrayAdapter;
-import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.example.cruz_appdev.databinding.ActivityStationDetailBinding;
+import android.content.Intent;
+
+import android.os.Bundle;
+
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+
+import androidx.activity.result.contract.ActivityResultContracts;
+
+import com.example.cruz_appdev.databinding.ActivityMainBinding;
+
 
 public class StationDetailActivity extends AppCompatActivity {
+
+    public static final String EXTRA_STATION_CODE = "extra_station_code";
+
+    public static final String EXTRA_STATUS = "extra_status";
+
+    public static final String EXTRA_ISSUE_NOTE = "extra_issue_note";
+
+    private ActivityMainBinding binding;
+
+    private String currentCode = "PC-07";
+
+    private String currentStatus = "Needs Check";
+
+    private String currentNote = "Emulator slow to boot";
+
+    private final ActivityResultLauncher<Intent> detailLauncher =
+
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+
+                    currentStatus = result.getData().getStringExtra(EXTRA_STATUS);
+
+                    currentNote = result.getData().getStringExtra(EXTRA_ISSUE_NOTE);
+
+                    binding.tvStationStatus.setText(currentStatus);
+
+                    binding.tvStationSpec.setText("Note: " + currentNote);
+
+                    Toast.makeText(this, "Updated " + currentCode + " -> " + currentStatus, Toast.LENGTH_SHORT).show();
+
+                }
+
+            });
+
     @Override
+
     protected void onCreate(Bundle savedInstanceState) {
+
         super.onCreate(savedInstanceState);
-        ActivityStationDetailBinding binding =
-                ActivityStationDetailBinding.inflate(getLayoutInflater());
+
+        binding = ActivityMainBinding.inflate(getLayoutInflater());
+
         setContentView(binding.getRoot());
 
-        String[] statuses = {"Ready", "Needs Check", "Issue Logged"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_dropdown_item, statuses);
-        binding.spStatus.setAdapter(adapter);
+        binding.btnInspectStation.setOnClickListener(v -> {
 
-        String code = getIntent().getStringExtra(MainActivity.EXTRA_STATION_CODE);
-        String status = getIntent().getStringExtra(MainActivity.EXTRA_STATUS);
-        String note = getIntent().getStringExtra(MainActivity.EXTRA_ISSUE_NOTE);
+            Intent intent = new Intent(this, StationDetailActivity.class);
 
-        binding.tvDetailTitle.setText("Inspect Station: " + (code != null ? code : "PC-01"));
-        if (note != null) {
-            binding.etIssueNote.setText(note);
-        }
-        for (int i = 0; i < statuses.length; i++) {
-            if (statuses[i].equals(status)) {
-                binding.spStatus.setSelection(i);
-                break;
-            }
-        }
+            intent.putExtra(EXTRA_STATION_CODE, currentCode);
 
-        binding.btnSaveInspection.setOnClickListener(v -> {
-            String updatedNote = binding.etIssueNote.getText().toString().trim();
-            String selectedStatus = binding.spStatus.getSelectedItem().toString();
-            if ("Issue Logged".equals(selectedStatus) && updatedNote.isEmpty()) {
-                Toast.makeText(this, "Enter an issue note before saving.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Intent reply = new Intent();
-            reply.putExtra(MainActivity.EXTRA_STATUS, selectedStatus);
-            reply.putExtra(MainActivity.EXTRA_ISSUE_NOTE, updatedNote.isEmpty() ? "No issues reported" : updatedNote);
-            setResult(RESULT_OK, reply);
-            finish();
+            intent.putExtra(EXTRA_STATUS, currentStatus);
+
+            intent.putExtra(EXTRA_ISSUE_NOTE, currentNote);
+
+            detailLauncher.launch(intent);
+
         });
+
+        binding.btnShareReport.setOnClickListener(v -> {
+
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+
+            shareIntent.setType("text/plain");
+
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "LabCheck Report: " + currentCode);
+
+            shareIntent.putExtra(Intent.EXTRA_TEXT,
+
+                    "Station: " + currentCode + "\nStatus: " + currentStatus + "\nNote: " + currentNote);
+
+            startActivity(Intent.createChooser(shareIntent, "Share Station Status"));
+
+        });
+
     }
+
 }
